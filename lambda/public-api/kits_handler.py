@@ -2,12 +2,11 @@
 Kit registration API.
 
 POST /kits            body: {"kit_id": "<uuid>", "name": "...", "organization": <id>}
-                      Registers a kit with Central. New kits start PENDING;
-                      registering again returns the existing kit unchanged.
-GET  /kits/{kitId}    Returns the kit's registration and status.
+                      Registers a kit with Central. Registering again returns
+                      the existing kit unchanged.
+GET  /kits/{kitId}    Returns the kit's registration.
 
-Changing a kit's status (activating / revoking) is an admin action done in
-Central's Django admin, not through this public API.
+Editing a kit is done in Central's Django admin, not through this public API.
 """
 import json
 import logging

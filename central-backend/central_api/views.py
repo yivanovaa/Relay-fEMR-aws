@@ -1659,8 +1659,8 @@ def kits_view(request, format=None):
     """
     GET: list all registered kits.
     POST: register a kit by its kit_id. Registering is idempotent: a kit that
-    is already known is returned unchanged with 200 (its status is never reset
-    by re-registering); a new kit is created as PENDING with 201.
+    is already known is returned unchanged with 200; a new kit is created
+    with 201.
     """
     if request.method == 'GET':
         serializer = KitSerializer(Kit.objects.all().order_by('registered_at'), many=True)
@@ -1674,9 +1674,7 @@ def kits_view(request, format=None):
     if existing is not None:
         return Response(KitSerializer(existing).data, status=status.HTTP_200_OK)
 
-    data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
-    data['status'] = Kit.STATUS_PENDING  # new kits always start pending
-    serializer = KitSerializer(data=data)
+    serializer = KitSerializer(data=request.data)
     if serializer.is_valid():
         serializer.save()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -1687,8 +1685,7 @@ def kits_view(request, format=None):
 def single_kit_view(request, kit_id, format=None):
     """
     GET: one kit by kit_id (404 if unknown).
-    PATCH: update name, organization or status (e.g. an admin activating or
-    revoking a kit).
+    PATCH: update a kit's name or organization.
     """
     try:
         kit = Kit.objects.get(kit_id=kit_id)
@@ -1709,8 +1706,8 @@ def single_kit_view(request, kit_id, format=None):
 def kit_upload_view(request, kit_id, format=None):
     """
     Called by the upload_dump Lambda before it stores a kit's database dump.
-    Returns 200 and records the upload time if the kit may upload, 403 if it
-    is revoked and 404 if it was never registered.
+    Returns 200 and records the upload time if the kit is registered, 404 if
+    it is not. (License checks will be added here later.)
     """
     try:
         kit = Kit.objects.get(kit_id=kit_id)
@@ -1718,10 +1715,6 @@ def kit_upload_view(request, kit_id, format=None):
         return Response({'allowed': False, 'message': 'Kit not registered'},
                         status=status.HTTP_404_NOT_FOUND)
 
-    if not kit.can_upload():
-        return Response({'allowed': False, 'message': f'Kit is {kit.status}'},
-                        status=status.HTTP_403_FORBIDDEN)
-
     kit.last_upload_at = timezone.now()
     kit.save(update_fields=['last_upload_at', 'updated_at'])
-    return Response({'allowed': True, 'status': kit.status})
+    return Response({'allowed': True})

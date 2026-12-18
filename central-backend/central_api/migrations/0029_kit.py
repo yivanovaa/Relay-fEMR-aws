@@ -17,7 +17,6 @@ class Migration(migrations.Migration):
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('kit_id', models.UUIDField(editable=False, unique=True)),
                 ('name', models.CharField(blank=True, default='', max_length=100)),
-                ('status', models.CharField(choices=[('PENDING', 'Pending'), ('ACTIVE', 'Active'), ('REVOKED', 'Revoked')], default='PENDING', max_length=16)),
                 ('registered_at', models.DateTimeField(auto_now_add=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
                 ('last_upload_at', models.DateTimeField(blank=True, null=True)),

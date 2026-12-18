@@ -918,7 +918,6 @@ class KitSerializer(serializers.ModelSerializer):
             "kit_id",
             "name",
             "organization",
-            "status",
             "registered_at",
             "updated_at",
             "last_upload_at",

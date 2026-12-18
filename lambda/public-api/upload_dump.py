@@ -32,8 +32,8 @@ def lambda_handler(event, context):
     if not body:
         return response(400, "No file data provided.")
 
-    # Only registered, non-revoked kits may upload. Fails closed: if Central
-    # cannot confirm the kit, nothing is stored.
+    # Only registered kits may upload. Fails closed: if Central cannot confirm
+    # the kit, nothing is stored.
     denied = check_kit_can_upload(kit_id)
     if denied is not None:
         return denied

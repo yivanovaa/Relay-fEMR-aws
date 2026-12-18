@@ -33,17 +33,18 @@ npx tsc --noEmit                              # CDK type check
 
 Every fEMR kit has a UUID kit ID (created on first boot, stored in the kit's
 `kit_identity` table). Central keeps a `Kit` record per kit ID, linked to an
-`Organization`, with a status of `PENDING`, `ACTIVE` or `REVOKED`.
+`Organization`. Only registered kits can upload; approving or blocking a kit
+will be handled by licensing (not built yet).
 
 Public API (API Gateway → Lambda → Central):
 
 | Route | Purpose |
 | --- | --- |
-| `POST /kits` `{"kit_id", "name"?, "organization"?}` | Register a kit. New kits start `PENDING`; registering again returns the existing record. |
-| `GET /kits/{kitId}` | Look up a kit's registration and status. |
-| `POST /upload_dump/{kitId}` | Upload a database dump. Rejected with 403 unless the kit is registered and not `REVOKED`; 503 if Central can't be reached. |
+| `POST /kits` `{"kit_id", "name"?, "organization"?}` | Register a kit. Registering again returns the existing record. |
+| `GET /kits/{kitId}` | Look up a kit's registration. |
+| `POST /upload_dump/{kitId}` | Upload a database dump. Rejected with 403 unless the kit is registered; 503 if Central can't be reached. |
 
-Admins activate or revoke kits in the Django admin (`/admin/` → Kits) or with
+Admins can view and edit kits in the Django admin (`/admin/` → Kits) or with
 `PATCH /kits/<kit_id>/` on Central. Central endpoints: `kits/`,
 `kits/<kit_id>/`, `kits/<kit_id>/upload/`. The Lambdas reach Central at
 `CENTRAL_API_URL`.

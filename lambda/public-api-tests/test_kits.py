@@ -45,8 +45,8 @@ class KitsHandlerTests(unittest.TestCase):
 
     @mock.patch("kits_handler.call_central")
     def test_register_forwards_only_allowed_fields(self, call):
-        call.return_value = (201, {"kit_id": KIT_ID, "status": "PENDING"})
-        result = self.post({"kit_id": KIT_ID, "name": "Kit A", "status": "ACTIVE"})
+        call.return_value = (201, {"kit_id": KIT_ID})
+        result = self.post({"kit_id": KIT_ID, "name": "Kit A", "registered_at": "x"})
         self.assertEqual(result["statusCode"], 201)
         call.assert_called_once_with("POST", "kits/", {"kit_id": KIT_ID, "name": "Kit A"})
 
@@ -88,7 +88,7 @@ class UploadDumpTests(unittest.TestCase):
         self.s3 = patcher.start()
         self.addCleanup(patcher.stop)
 
-    @mock.patch("upload_dump.call_central", return_value=(200, {"allowed": True, "status": "PENDING"}))
+    @mock.patch("upload_dump.call_central", return_value=(200, {"allowed": True}))
     def test_registered_kit_uploads(self, call):
         result = upload_dump.lambda_handler(self.event(), None)
         self.assertEqual(result["statusCode"], 200)
@@ -101,11 +101,12 @@ class UploadDumpTests(unittest.TestCase):
         self.assertEqual(result["statusCode"], 403)
         self.s3.put_object.assert_not_called()
 
-    @mock.patch("upload_dump.call_central", return_value=(403, {"allowed": False, "message": "Kit is REVOKED"}))
-    def test_revoked_kit_rejected(self, call):
+    @mock.patch("upload_dump.call_central", return_value=(403, {"allowed": False, "message": "No valid license"}))
+    def test_central_refusal_passed_through(self, call):
+        # Central can refuse a registered kit with 403 (e.g. future license checks).
         result = upload_dump.lambda_handler(self.event(), None)
         self.assertEqual(result["statusCode"], 403)
-        self.assertEqual(body(result), "Kit is REVOKED")
+        self.assertEqual(body(result), "No valid license")
         self.s3.put_object.assert_not_called()
 
     @mock.patch("upload_dump.call_central")

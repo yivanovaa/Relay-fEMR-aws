@@ -14,23 +14,17 @@ class KitApiTests(TestCase):
     def register(self, **extra):
         return self.client.post("/kits/", {"kit_id": self.kit_id, **extra}, format="json")
 
-    def test_register_new_kit_is_pending(self):
+    def test_register_new_kit(self):
         response = self.register(name="Kit A")
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.data["status"], Kit.STATUS_PENDING)
         self.assertEqual(response.data["kit_id"], self.kit_id)
+        self.assertEqual(response.data["name"], "Kit A")
 
-    def test_register_ignores_client_supplied_status(self):
-        response = self.register(status=Kit.STATUS_ACTIVE)
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.data["status"], Kit.STATUS_PENDING)
-
-    def test_register_is_idempotent_and_keeps_status(self):
-        self.register()
-        Kit.objects.filter(kit_id=self.kit_id).update(status=Kit.STATUS_ACTIVE)
-        response = self.register()
+    def test_register_is_idempotent(self):
+        self.register(name="Kit A")
+        response = self.register(name="Renamed")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["status"], Kit.STATUS_ACTIVE)
+        self.assertEqual(response.data["name"], "Kit A")
         self.assertEqual(Kit.objects.count(), 1)
 
     def test_register_rejects_invalid_uuid(self):
@@ -47,13 +41,13 @@ class KitApiTests(TestCase):
         response = self.client.get(f"/kits/{uuid.uuid4()}/")
         self.assertEqual(response.status_code, 404)
 
-    def test_patch_status(self):
+    def test_patch_name(self):
         self.register()
         response = self.client.patch(
-            f"/kits/{self.kit_id}/", {"status": Kit.STATUS_REVOKED}, format="json"
+            f"/kits/{self.kit_id}/", {"name": "Kit B"}, format="json"
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(Kit.objects.get(kit_id=self.kit_id).status, Kit.STATUS_REVOKED)
+        self.assertEqual(Kit.objects.get(kit_id=self.kit_id).name, "Kit B")
 
     def test_patch_cannot_change_kit_id(self):
         self.register()
@@ -67,16 +61,9 @@ class KitApiTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertFalse(response.data["allowed"])
 
-    def test_upload_check_pending_kit_allowed_and_recorded(self):
+    def test_upload_check_registered_kit_allowed_and_recorded(self):
         self.register()
         response = self.client.post(f"/kits/{self.kit_id}/upload/")
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.data["allowed"])
         self.assertIsNotNone(Kit.objects.get(kit_id=self.kit_id).last_upload_at)
-
-    def test_upload_check_revoked_kit_forbidden(self):
-        self.register()
-        Kit.objects.filter(kit_id=self.kit_id).update(status=Kit.STATUS_REVOKED)
-        response = self.client.post(f"/kits/{self.kit_id}/upload/")
-        self.assertEqual(response.status_code, 403)
-        self.assertFalse(response.data["allowed"])
