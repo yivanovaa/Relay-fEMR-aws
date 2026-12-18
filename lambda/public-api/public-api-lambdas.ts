@@ -20,12 +20,7 @@ interface FibulaLambdasProps {
   rdsDbName?: string;
   rdsUsername?: string;
   rdsPassword?: string;
-  centralApiUrl?: string;
 }
-
-// Base URL of the fEMR Central (Django) API that stores kit registrations.
-export const DEFAULT_CENTRAL_API_URL =
-  "http://skelechaingang-env.eba-i65amzvv.us-west-2.elasticbeanstalk.com";
 
 export class FibulaLambdas extends Construct {
   readonly defaultLambda: Function;
@@ -40,8 +35,6 @@ export class FibulaLambdas extends Construct {
 
   constructor(scope: Construct, id: string, props: FibulaLambdasProps) {
     super(scope, id);
-
-    const centralApiUrl = props.centralApiUrl || DEFAULT_CENTRAL_API_URL;
 
     this.defaultLambda = new Function(scope, "DefaultLambda", {
       runtime: Runtime.PYTHON_3_13,
@@ -152,7 +145,6 @@ export class FibulaLambdas extends Construct {
       environment: {
         BUCKET_NAME: props.dbDumpBucket.bucketName,
         API_KEY: "femr-local-dev-api-key-12345-change-in-production",
-        CENTRAL_API_URL: centralApiUrl,
       },
     });
 
@@ -163,9 +155,6 @@ export class FibulaLambdas extends Construct {
       code: Code.fromAsset("lambda/public-api"),
       handler: "kits_handler.lambda_handler",
       timeout: cdk.Duration.seconds(15),
-      environment: {
-        CENTRAL_API_URL: centralApiUrl,
-      },
     });
 
     props.dbDumpBucket.grantPut(this.uploadDump);

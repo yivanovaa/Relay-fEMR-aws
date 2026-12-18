@@ -5,12 +5,11 @@ Uses only the standard library so Lambdas that are deployed without a
 bundling step (like upload_dump) can import it.
 """
 import json
-import os
 import urllib.error
 import urllib.request
 import uuid
 
-DEFAULT_CENTRAL_API_URL = "http://skelechaingang-env.eba-i65amzvv.us-west-2.elasticbeanstalk.com"
+CENTRAL_API_URL = "http://skelechaingang-env.eba-i65amzvv.us-west-2.elasticbeanstalk.com"
 TIMEOUT_SECONDS = 10
 
 
@@ -19,8 +18,7 @@ class CentralUnavailable(Exception):
 
 
 def central_url(path):
-    base = os.environ.get("CENTRAL_API_URL") or DEFAULT_CENTRAL_API_URL
-    return base.rstrip("/") + "/" + path.lstrip("/")
+    return CENTRAL_API_URL + "/" + path.lstrip("/")
 
 
 def normalize_kit_id(value):
