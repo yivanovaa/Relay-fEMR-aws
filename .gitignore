@@ -96,3 +96,11 @@ $RECYCLE.BIN/
 *.lnk
 
 # End of https://www.toptal.com/developers/gitignore/api/macos,visualstudiocode,windows
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local dev database (chain_gang/dev_settings.py)
+central-backend/dev.sqlite3
