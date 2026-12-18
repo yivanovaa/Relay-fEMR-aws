@@ -140,7 +140,16 @@ export class FibulaLambdas extends Construct {
 
     this.uploadDump = new Function(scope, "UploadDumpLambda", {
       runtime: Runtime.PYTHON_3_13,
-      code: Code.fromAsset("lambda/public-api"),
+      code: Code.fromAsset("lambda/public-api", {
+        bundling: {
+          image: Runtime.PYTHON_3_13.bundlingImage,
+          command: [
+            "bash",
+            "-c",
+            "pip install -r requirements.txt -t /asset-output && cp -au . /asset-output",
+          ],
+        },
+      }),
       handler: "upload_dump.lambda_handler",
       environment: {
         BUCKET_NAME: props.dbDumpBucket.bucketName,
@@ -148,11 +157,19 @@ export class FibulaLambdas extends Construct {
       },
     });
 
-    // Kit registration (POST /kits, GET /kits/{kitId}); standard library only,
-    // so no bundling step is needed.
+    // Kit registration (POST /kits, GET /kits/{kitId})
     this.kitsLambda = new Function(scope, "KitsLambda", {
       runtime: Runtime.PYTHON_3_13,
-      code: Code.fromAsset("lambda/public-api"),
+      code: Code.fromAsset("lambda/public-api", {
+        bundling: {
+          image: Runtime.PYTHON_3_13.bundlingImage,
+          command: [
+            "bash",
+            "-c",
+            "pip install -r requirements.txt -t /asset-output && cp -au . /asset-output",
+          ],
+        },
+      }),
       handler: "kits_handler.lambda_handler",
       timeout: cdk.Duration.seconds(15),
     });

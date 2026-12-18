@@ -3,9 +3,10 @@ import base64
 import json
 import logging
 import os
+import uuid
 from datetime import datetime
 
-from central_client import CentralUnavailable, call_central, normalize_kit_id
+import requests
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -20,8 +21,9 @@ def lambda_handler(event, context):
     if not raw_kit_id:
         return response(400, "Missing ID in path")
 
-    kit_id = normalize_kit_id(raw_kit_id)
-    if kit_id is None:
+    try:
+        kit_id = str(uuid.UUID(raw_kit_id))
+    except ValueError:
         return response(400, "Kit ID must be a valid UUID")
 
     body = event.get('body')
@@ -57,21 +59,26 @@ def lambda_handler(event, context):
 def check_kit_can_upload(kit_id):
     """Return None if the kit may upload, otherwise the error response to send."""
     try:
-        status, data = call_central("POST", f"kits/{kit_id}/upload/")
-    except CentralUnavailable as error:
+        central_response = requests.post(
+            f"http://skelechaingang-env.eba-i65amzvv.us-west-2.elasticbeanstalk.com/kits/{kit_id}/upload/",
+            timeout=10,
+        )
+    except requests.exceptions.RequestException as error:
         logger.error("Could not reach Central to check kit %s: %s", kit_id, error)
         return response(503, "fEMR Central is unavailable, upload not accepted")
 
-    if status == 200 and data.get("allowed"):
+    if central_response.status_code == 200:
         return None
-    if status == 404:
+    if central_response.status_code == 404:
         logger.warning("Rejected upload from unregistered kit %s", kit_id)
         return response(403, "Kit is not registered with fEMR Central")
-    if status == 403:
-        logger.warning("Rejected upload from kit %s: %s", kit_id, data.get("message"))
-        return response(403, data.get("message", "Kit is not allowed to upload"))
+    if central_response.status_code == 403:
+        message = central_response.json().get("message", "Kit is not allowed to upload")
+        logger.warning("Rejected upload from kit %s: %s", kit_id, message)
+        return response(403, message)
 
-    logger.error("Unexpected kit check response for %s (%s): %s", kit_id, status, data)
+    logger.error("Unexpected kit check response for %s (%s): %s",
+                 kit_id, central_response.status_code, central_response.text)
     return response(502, "Unexpected response from fEMR Central")
 
 
