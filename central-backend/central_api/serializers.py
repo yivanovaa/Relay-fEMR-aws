@@ -903,3 +903,29 @@ class NotificationSerialier(serializers.ModelSerializer):
         fields = "__all__"
 
        
+
+class KitSerializer(serializers.ModelSerializer):
+    """
+    Serializes the `Kit` model. `kit_id` can be set when a kit registers but
+    never changed afterwards.
+    """
+
+    kit_id = serializers.UUIDField()
+
+    class Meta:
+        model = Kit
+        fields = [
+            "kit_id",
+            "name",
+            "organization",
+            "status",
+            "registered_at",
+            "updated_at",
+            "last_upload_at",
+        ]
+        read_only_fields = ["registered_at", "updated_at", "last_upload_at"]
+
+    def validate_kit_id(self, value):
+        if self.instance is not None and value != self.instance.kit_id:
+            raise serializers.ValidationError("kit_id cannot be changed.")
+        return value

@@ -787,3 +787,43 @@ class Notification(models.Model):
     type = models.CharField(max_length=1024, null= True)
     message = models.TextField(null= True)
     date = models.DateField(null=True)
+
+class Kit(models.Model):
+    """
+    One physical fEMR kit, identified by the UUID the kit generates on first
+    boot (the fEMR `kit_identity` table). Several kits can belong to one
+    Organization. `status` gates what the kit may send to Central; licensing
+    will build on it.
+    """
+
+    STATUS_PENDING = "PENDING"
+    STATUS_ACTIVE = "ACTIVE"
+    STATUS_REVOKED = "REVOKED"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending"),
+        (STATUS_ACTIVE, "Active"),
+        (STATUS_REVOKED, "Revoked"),
+    ]
+
+    kit_id = models.UUIDField(unique=True, null=False, editable=False)
+    name = models.CharField(max_length=100, blank=True, default="")
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="kits",
+    )
+    status = models.CharField(
+        max_length=16, choices=STATUS_CHOICES, default=STATUS_PENDING
+    )
+    registered_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    last_upload_at = models.DateTimeField(null=True, blank=True)
+
+    def can_upload(self):
+        """A kit may send data to Central unless it has been revoked."""
+        return self.status != self.STATUS_REVOKED
+
+    def __str__(self):
+        return f"{self.kit_id} ({self.status})"

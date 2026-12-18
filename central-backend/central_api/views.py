@@ -1,7 +1,9 @@
 import this
 import json
+import uuid
 
 from django.shortcuts import render
+from django.utils import timezone
 from django.views import View
 from django.http import JsonResponse
 from django.utils.decorators import method_decorator
@@ -1647,3 +1649,79 @@ def notification_for_delete_view(request, id, format=None):
 @api_view(['GET'])
 def home_page_view(request):
     return JsonResponse("Welcome to fEMR Central!")
+
+# ---------------------------------------------------------------------------
+# Kit identity
+# ---------------------------------------------------------------------------
+
+@api_view(['GET', 'POST'])
+def kits_view(request, format=None):
+    """
+    GET: list all registered kits.
+    POST: register a kit by its kit_id. Registering is idempotent: a kit that
+    is already known is returned unchanged with 200 (its status is never reset
+    by re-registering); a new kit is created as PENDING with 201.
+    """
+    if request.method == 'GET':
+        serializer = KitSerializer(Kit.objects.all().order_by('registered_at'), many=True)
+        return Response(serializer.data)
+
+    try:
+        kit_id = uuid.UUID(str(request.data.get('kit_id')))
+    except ValueError:
+        return Response({'kit_id': ['Must be a valid UUID.']}, status=status.HTTP_400_BAD_REQUEST)
+    existing = Kit.objects.filter(kit_id=kit_id).first()
+    if existing is not None:
+        return Response(KitSerializer(existing).data, status=status.HTTP_200_OK)
+
+    data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
+    data['status'] = Kit.STATUS_PENDING  # new kits always start pending
+    serializer = KitSerializer(data=data)
+    if serializer.is_valid():
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['GET', 'PATCH'])
+def single_kit_view(request, kit_id, format=None):
+    """
+    GET: one kit by kit_id (404 if unknown).
+    PATCH: update name, organization or status (e.g. an admin activating or
+    revoking a kit).
+    """
+    try:
+        kit = Kit.objects.get(kit_id=kit_id)
+    except Kit.DoesNotExist:
+        return Response({'message': 'Kit not registered'}, status=status.HTTP_404_NOT_FOUND)
+
+    if request.method == 'GET':
+        return Response(KitSerializer(kit).data)
+
+    serializer = KitSerializer(kit, data=request.data, partial=True)
+    if serializer.is_valid():
+        serializer.save()
+        return Response(serializer.data)
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['POST'])
+def kit_upload_view(request, kit_id, format=None):
+    """
+    Called by the upload_dump Lambda before it stores a kit's database dump.
+    Returns 200 and records the upload time if the kit may upload, 403 if it
+    is revoked and 404 if it was never registered.
+    """
+    try:
+        kit = Kit.objects.get(kit_id=kit_id)
+    except Kit.DoesNotExist:
+        return Response({'allowed': False, 'message': 'Kit not registered'},
+                        status=status.HTTP_404_NOT_FOUND)
+
+    if not kit.can_upload():
+        return Response({'allowed': False, 'message': f'Kit is {kit.status}'},
+                        status=status.HTTP_403_FORBIDDEN)
+
+    kit.last_upload_at = timezone.now()
+    kit.save(update_fields=['last_upload_at', 'updated_at'])
+    return Response({'allowed': True, 'status': kit.status})

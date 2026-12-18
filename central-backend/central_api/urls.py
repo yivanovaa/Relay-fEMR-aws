@@ -120,6 +120,9 @@ urlpatterns = [
     path('test_encounter/<int:id>/', views.ICD_single_patient_encounter_view),
     path('patient_encounter_vital/', views.patient_encounter_vital_view),
     path('history_of_present_illness/', views.history_of_present_illness_view),
-    path('notifcation/<int:id>/', views.notification_for_delete_view)
+    path('notifcation/<int:id>/', views.notification_for_delete_view),
+    path('kits/', views.kits_view),
+    path('kits/<uuid:kit_id>/', views.single_kit_view),
+    path('kits/<uuid:kit_id>/upload/', views.kit_upload_view),
 
 ]

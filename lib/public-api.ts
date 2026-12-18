@@ -86,6 +86,24 @@ export class FibulaApi extends Construct {
       new LambdaIntegration(props.fibulaLambdas.getInstallerLambda)
     );
 
+    const kits = this.api.root.addResource("kits", {
+      defaultCorsPreflightOptions: {
+        allowOrigins: Cors.ALL_ORIGINS,
+        allowMethods: ["POST"],
+        allowHeaders: Cors.DEFAULT_HEADERS,
+      },
+    });
+    kits.addMethod("POST", new LambdaIntegration(props.fibulaLambdas.kitsLambda));
+
+    const kitId = kits.addResource("{kitId}", {
+      defaultCorsPreflightOptions: {
+        allowOrigins: Cors.ALL_ORIGINS,
+        allowMethods: ["GET"],
+        allowHeaders: Cors.DEFAULT_HEADERS,
+      },
+    });
+    kitId.addMethod("GET", new LambdaIntegration(props.fibulaLambdas.kitsLambda));
+
     const uploadDumpApi = this.api.root.addResource("upload_dump");
 
     const idResource = uploadDumpApi.addResource("{id}");
